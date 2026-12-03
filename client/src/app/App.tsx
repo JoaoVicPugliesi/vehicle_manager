@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, Outlet, Route, Routes } from "react-router-dom";
 import { CarFront, FlaskConical, X } from "lucide-react";
 import { NoticeContext } from "./context";
+import { VehicleImport } from "../pages/VehicleImport";
 import { Dashboard } from "../pages/Dashboard";
 import { CreateVehicle } from "../pages/CreateVehicle";
 import { VehicleDetails } from "../pages/VehicleDetails";
@@ -62,6 +63,7 @@ export function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
+        <Route path="vehicles/import" element={<VehicleImport />} />
         <Route path="vehicles/new" element={<CreateVehicle />} />
         <Route path="vehicles/:id" element={<VehicleDetails />} />
         <Route

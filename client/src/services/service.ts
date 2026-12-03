@@ -3,7 +3,16 @@ import type {
   UpdateVehicleInput,
   Vehicle,
 } from "../vehicle";
+import type {
+  Preview,
+  Revision,
+  Result,
+  Selection,
+} from "../../../server/src/application/import-review";
 export interface VehicleService {
+  preview(file: File): Promise<Preview>;
+  review(input: Revision): Promise<Preview>;
+  confirm(input: Selection): Promise<Result>;
   fetchAll(): Promise<Vehicle[]>;
   get(id: string): Promise<Vehicle>;
   store(input: CreateVehicleInput): Promise<Vehicle>;

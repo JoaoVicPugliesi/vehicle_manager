@@ -151,3 +151,10 @@ it("combines missing years and completeness without changing global counts", () 
   expect(visibleVehicles(rows,new URLSearchParams("q=tst"))).toEqual([second]);
   expect(summary(rows)).toEqual({total:2,active:1,departed:1});
 });
+
+it("quotes CSV fields and neutralizes spreadsheet formulas", async()=>{
+  const {csvField}=await import("../pages/VehicleImport");
+  expect(csvField('x,"y"')).toBe('"x,""y"""');
+  for(const formula of ["=1+1"," +2","-3","@SUM","\t1","＝1"])
+    expect(csvField(formula).startsWith(String.fromCharCode(34,39))).toBe(true);
+});

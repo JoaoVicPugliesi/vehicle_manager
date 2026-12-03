@@ -27,6 +27,12 @@ function vehicle(value: unknown): Vehicle {
 function invalidResponse() {
   return new ServiceError(502, "A API retornou uma resposta inválida.");
 }
+import type {
+  Preview,
+  Revision,
+  Result,
+  Selection,
+} from "../../../server/src/application/import-review";
 export class HttpVehicleService implements VehicleService {
   private base: string;
   constructor(base: string) {
@@ -75,6 +81,54 @@ export class HttpVehicleService implements VehicleService {
     } catch {
       throw invalidResponse();
     }
+  }
+  private async importRequest<T>(
+    path: string,
+    body: BodyInit,
+    type: string,
+  ): Promise<T> {
+    let response: Response;
+    try {
+      response = await fetch(this.base + "/vehicles/import/" + path, {
+        method: "POST",
+        body,
+        headers: { "Content-Type": type },
+      });
+    } catch {
+      throw new ServiceError(0, "Falha de conexão. Tente novamente.");
+    }
+    const data = await response.json().catch(() => null);
+    if (!response.ok)
+      throw new ServiceError(
+        response.status,
+        typeof data?.message === "string" && ["IMPORT_ERROR","INVALID_REQUEST","DATABASE_UNAVAILABLE","INTERNAL_SERVER_ERROR","INVALID_VEHICLE_ID","ORIGIN_DENIED"].includes(data.code)
+          ? data.message
+          : "O servidor não conseguiu concluir a importação (HTTP " + response.status + ").",
+      );
+    if (
+      !data ||
+      typeof data.importId !== "string" ||
+      !Array.isArray(path === "confirm" ? data.results : data.rows)
+    )
+      throw invalidResponse();
+    return data;
+  }
+  preview(file: File) {
+    return this.importRequest<Preview>("preview", file, "text/csv");
+  }
+  review(input: Revision) {
+    return this.importRequest<Preview>(
+      "review",
+      JSON.stringify(input),
+      "application/json",
+    );
+  }
+  confirm(input: Selection) {
+    return this.importRequest<Result>(
+      "confirm",
+      JSON.stringify(input),
+      "application/json",
+    );
   }
   async fetchAll() {
     const rows = await this.request("");

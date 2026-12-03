@@ -21,7 +21,7 @@ function json(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(body));
 }
-async function body(req: IncomingMessage) {
+async function body(req: IncomingMessage, limit = 16384) {
   if (
     req.headers["content-type"]?.split(";")[0].trim().toLowerCase() !==
     "application/json"
@@ -31,7 +31,7 @@ async function body(req: IncomingMessage) {
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
     size += chunk.length;
-    if (size > 16384) {
+    if (size > limit) {
       req.resume();
       throw new VehicleError("INVALID_REQUEST");
     }
@@ -46,7 +46,13 @@ async function body(req: IncomingMessage) {
   }
 }
 
-export function vehicleServer(app: VehicleUseCases, origin: string) {
+import { maxBytes, type VehicleImports } from "../application/imports.ts";
+import { ImportError } from "../application/import-review.ts";
+export function vehicleServer(
+  app: VehicleUseCases,
+  origin: string,
+  imports?: VehicleImports,
+) {
   return createServer(async (req, res) => {
     res.setHeader("Vary", "Origin");
     res.setHeader("Cache-Control", "no-store");
@@ -69,6 +75,34 @@ export function vehicleServer(app: VehicleUseCases, origin: string) {
         return;
       }
       const url = new URL(req.url || "/", "http://localhost");
+      if (
+        imports &&
+        req.method === "POST" &&
+        url.pathname.startsWith("/vehicles/import/")
+      ) {
+        if (url.pathname === "/vehicles/import/preview") {
+          if (req.headers["content-type"]?.split(";")[0] !== "text/csv")
+            throw new ImportError("Envie um arquivo CSV.", 415);
+          const chunks: Buffer[] = [];
+          let size = 0;
+          for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+            size += chunk.length;
+            if (size > maxBytes) {
+              req.resume();
+              throw new ImportError("Arquivo muito grande.", 413);
+            }
+            chunks.push(chunk);
+          }
+          return json(res, 200, await imports.preview(Buffer.concat(chunks)));
+        }
+        const input = await body(req, maxBytes + 65536);
+        if (!input || typeof input !== "object" || Array.isArray(input))
+          throw new ImportError("Solicitação inválida.");
+        if (url.pathname === "/vehicles/import/review")
+          return json(res, 200, await imports.review(input));
+        if (url.pathname === "/vehicles/import/confirm")
+          return json(res, 200, await imports.confirm(input));
+      }
       if (url.pathname === "/vehicles") {
         if (req.method === "GET")
           return json(res, 200, await app.fetchAll([...url.searchParams]));
@@ -102,6 +136,11 @@ export function vehicleServer(app: VehicleUseCases, origin: string) {
         message: "Rota não encontrada.",
       });
     } catch (err) {
+      if (err instanceof ImportError)
+        return json(res, err.status, {
+          code: "IMPORT_ERROR",
+          message: err.message,
+        });
       if (!(err instanceof VehicleError))
         console.error(
           "Unexpected request failure",

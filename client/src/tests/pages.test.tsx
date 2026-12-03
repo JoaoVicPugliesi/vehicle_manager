@@ -132,13 +132,13 @@ it("registers basic information and completes the record on its details page", a
 
 it("keeps unsaved edits after a failed save or cancelled navigation", async () => {
   const service = new MockVehicleService();
-  vi.spyOn(service,"update").mockRejectedValueOnce(new Error());
-  const confirm = vi.spyOn(window,"confirm").mockReturnValue(false);
+  vi.spyOn(service, "update").mockRejectedValueOnce(new Error());
+  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
   try {
-    open("/vehicles/demo-1",service);
+    open("/vehicles/demo-1", service);
     fireEvent.click(await screen.findByText("Editar"));
     const name = document.getElementById("name") as HTMLInputElement;
-    fireEvent.change(name,{target:{value:"Revisado"}});
+    fireEvent.change(name, { target: { value: "Revisado" } });
     fireEvent.click(screen.getByText("Salvar alterações"));
     await screen.findByRole("alert");
     fireEvent.click(screen.getByText("← Voltar ao estoque"));
@@ -148,5 +148,65 @@ it("keeps unsaved edits after a failed save or cancelled navigation", async () =
     fireEvent.click(screen.getByText("Cancelar"));
     await screen.findByText("Editar");
     expect((await service.get("demo-1")).name).toBe("Kicks Advance");
-  } finally { confirm.mockRestore(); }
+  } finally {
+    confirm.mockRestore();
+  }
+});
+
+it("uploads, reviews, acknowledges warnings and imports selected rows into the dashboard", async () => {
+  sessionStorage.clear();
+  const service = new MockVehicleService();
+  open("/vehicles/import", service);
+  const csv =
+    "name,brand,color,plate\nExemplar,Fiat,Azul,\nExemplar,Fiat,Azul,\nBloqueado,Ford,Preto,abc-1d23\nCorrigir,Ford,Verde,erro";
+  const file = new File([csv], "teste.csv", { type: "text/csv" });
+  Object.defineProperty(file, "arrayBuffer", {
+    value: async () => new TextEncoder().encode(csv).buffer,
+  });
+  fireEvent.change(document.querySelector("input[type=file]")!, {
+    target: { files: [file] },
+  });
+  fireEvent.click(screen.getByText("Revisar registros"));
+  await screen.findByText(/Total de registros: 4/);
+  expect(
+    (screen.getByLabelText("Registro 4") as HTMLInputElement).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByText("Corrigir registro 5"));
+  fireEvent.change(screen.getByLabelText("Placa"), { target: { value: "" } });
+  fireEvent.click(screen.getByText("Revalidar correção"));
+  await screen.findByText(/Bloqueados: 1/);
+  fireEvent.click(screen.getByText("Selecionar elegíveis"));
+  const acknowledgments = await screen.findAllByLabelText(
+    "Confirmo que é outro veículo",
+  );
+  acknowledgments.forEach((box) => fireEvent.click(box));
+  fireEvent.click(screen.getByText("Importar 3 veículos"));
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByText("Confirmar importação"),
+  );
+  await screen.findByText(/Veículos importados: 3/);
+  fireEvent.click(screen.getByText("Voltar ao estoque"));
+  await screen.findByText("Ford Corrigir");
+  expect(await service.fetchAll()).toHaveLength(8);
+});
+
+it("recovers a committed import after the confirmation response is lost",async()=>{
+  sessionStorage.clear();
+  const service=new MockVehicleService();
+  open("/vehicles/import",service);
+  const file=new File([""],"retry.csv",{type:"text/csv"});
+  Object.defineProperty(file,"arrayBuffer",{value:async()=>new TextEncoder().encode("name,brand,color\nRecuperado,Fiat,Azul").buffer});
+  fireEvent.change(document.querySelector("input[type=file]")!,{target:{files:[file]}});
+  fireEvent.click(screen.getByText("Revisar registros"));
+  fireEvent.click(await screen.findByText("Importar 1 veículos"));
+  const commit=service.confirm.bind(service);
+  vi.spyOn(service,"confirm").mockImplementationOnce(async request=>{await commit(request);throw new Error("Conexão interrompida.")});
+  fireEvent.click(screen.getByText("Confirmar importação"));
+  expect((await screen.findByRole("alert")).textContent).toContain("Conexão interrompida");
+  cleanup();
+  open("/vehicles/import",new MockVehicleService());
+  fireEvent.click(screen.getByText("Recuperar resultado ou repetir confirmação"));
+  await screen.findByText(/Veículos importados: 1/);
+  expect((await service.fetchAll()).filter(v=>v.name==="Recuperado")).toHaveLength(1);
+  sessionStorage.clear();
 });

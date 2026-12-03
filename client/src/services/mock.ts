@@ -8,6 +8,22 @@ import {
 } from "../vehicle";
 import { ServiceError, type VehicleService } from "./service";
 
+import {
+  review,
+  parseCsv,
+  revise,
+  validateSelection,
+  totals,
+  type Batch,
+  type Revision,
+  type Result,
+  type Outcome,
+  type Selection,
+} from "../../../server/src/application/import-review";
+type History = {
+  batches: Record<string, Batch>;
+  confirmations: Record<string, { payload: string; result: Result }>;
+};
 const key = "alencar-motors.vehicle-manager.demo.v1";
 const samples = [
   ["Nissan", "Kicks Advance", "QLP2A31", 2026, "Vermelho", "2026-09-21", null],
@@ -35,7 +51,10 @@ const samples = [
 export class MockVehicleService implements VehicleService {
   private read(): Vehicle[] {
     const value = localStorage.getItem(key);
-    if (value !== null) return JSON.parse(value);
+    if (value !== null) {
+      const saved = JSON.parse(value);
+      return Array.isArray(saved) ? saved : saved.rows;
+    }
     const rows = samples.map(
       ([brand, name, plate, year, color, arrival, departure], index) => ({
         id: "demo-" + (index + 1),
@@ -52,13 +71,116 @@ export class MockVehicleService implements VehicleService {
     this.save(rows);
     return rows;
   }
-  private save(rows: Vehicle[]) {
-    localStorage.setItem(key, JSON.stringify(rows));
+  private history(): History {
+    return (
+      JSON.parse(localStorage.getItem(key) ?? "null")?.history ?? {
+        batches: {},
+        confirmations: {},
+      }
+    );
+  }
+  private save(rows: Vehicle[], history = this.history()) {
+    localStorage.setItem(key, JSON.stringify({ rows, history }));
   }
   private find(rows: Vehicle[], id: string) {
     const vehicle = rows.find((v) => v.id === id);
     if (!vehicle) throw new ServiceError(404, "Veículo não encontrado.");
     return vehicle;
+  }
+  async preview(file: File) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const sources = parseCsv(bytes);
+    const hash = Array.from(
+      new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+      (b) => b.toString(16).padStart(2, "0"),
+    ).join("");
+    const rows = this.read(),
+      history = this.history();
+    const batch = (history.batches[hash] ??= {
+      importId: crypto.randomUUID(),
+      sources,
+      done: {},
+      version: 1,
+    });
+    this.save(rows, history);
+    return review(batch, rows);
+  }
+  private batch(history: History, input: Revision) {
+    const batch = Object.values(history.batches).find(
+      (b) => b.importId === input.importId,
+    );
+    if (!batch || batch.version !== input.version)
+      throw new ServiceError(409, "Prévia desatualizada.");
+    return batch;
+  }
+  async review(input: Revision) {
+    const rows = this.read(),
+      history = this.history(),
+      batch = this.batch(history, input);
+    if (input.selectedRowIds !== undefined) validateSelection(batch, input.selectedRowIds);
+    if (input.edit) {
+      batch.sources = revise(batch, input.edit.id, input.edit.cells);
+      batch.version++;
+      this.save(rows, history);
+    }
+    return review(batch, rows, input.selectedRowIds);
+  }
+  async confirm(input: Selection) {
+    const rows = this.read(),
+      history = this.history(),
+      prior = history.confirmations[input.idempotencyKey];
+    const payload = JSON.stringify({
+      ...input,
+      selectedRowIds: [...input.selectedRowIds].sort(),
+      acknowledgedPossibleDuplicates: [
+        ...input.acknowledgedPossibleDuplicates,
+      ].sort(),
+    });
+    if (prior) {
+      if (payload !== prior.payload)
+        throw new ServiceError(409, "Chave reutilizada.");
+      return prior.result;
+    }
+    const batch = this.batch(history, input);
+    validateSelection(batch, input.selectedRowIds);
+    const results: Outcome[] = [];
+    for (const r of review(batch, rows, input.selectedRowIds).rows.filter((r) =>
+      input.selectedRowIds.includes(r.id),
+    )) {
+      const outcome: Outcome = {
+        id: r.id,
+        number: r.number,
+        data: r.cells,
+        status: "rejected",
+        reason: r.issues.join(" "),
+      };
+      if (
+        r.status === "already_imported" ||
+        (r.requiresAcknowledgment &&
+          !input.acknowledgedPossibleDuplicates.includes(r.id))
+      )
+        outcome.status = "skipped";
+      else if (r.eligible && r.normalized) {
+        const vehicle = {
+          ...r.normalized,
+          id: crypto.randomUUID(),
+          arrival: new Date().toISOString(),
+          departure: null,
+        };
+        rows.push(vehicle);
+        batch.done[r.id] = vehicle.id;
+        Object.assign(outcome, {
+          status: "imported",
+          vehicleId: vehicle.id,
+          reason: "Veículo importado.",
+        });
+      }
+      results.push(outcome);
+    }
+    const result = totals(input.importId, results);
+    history.confirmations[input.idempotencyKey] = { payload, result };
+    this.save(rows, history);
+    return result;
   }
   async fetchAll() {
     return this.read();

@@ -45,9 +45,13 @@ if (probe.error)
   throw new Error(
     "Cannot read vehicles. Check Supabase connectivity, Data API configuration and migration.",
   );
+import { VehicleImports } from "./application/imports.ts";
+import { SupabaseImports } from "./infrastructure/imports.ts";
+const vehicles = new SupabaseVehicleRepository(db);
 vehicleServer(
-  new VehicleUseCases(new SupabaseVehicleRepository(db)),
+  new VehicleUseCases(vehicles),
   CLIENT_ORIGIN,
+  new VehicleImports(new SupabaseImports(db), vehicles),
 ).listen(Number(PORT), HOST, () =>
   console.log(`Vehicle API listening on http://${HOST}:${PORT}`),
 );

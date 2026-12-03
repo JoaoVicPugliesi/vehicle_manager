@@ -1,3 +1,8 @@
+import { webcrypto } from "node:crypto";
+if (!globalThis.crypto.subtle)
+  Object.defineProperty(globalThis.crypto, "subtle", {
+    value: webcrypto.subtle,
+  });
 import { transferableAbortController } from "node:util";
 // React Router passes its signal to Node's native Request in jsdom.
 Object.defineProperty(globalThis, "AbortController", {

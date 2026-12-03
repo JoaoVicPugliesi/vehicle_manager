@@ -83,3 +83,17 @@ Errors return `{"code":"VEHICLE_NOT_FOUND","message":"Veículo não encontrado."
 Run `npm run typecheck`, `npm test` and `npm run build` in each project. Server tests use Node's test runner, an in-memory repository, an ephemeral HTTP listener and PGlite. The PostgreSQL tests apply the versioned migration, check grants, exercise filtered queries and test pagination through the SDK with a capped transport. Ordinary tests require no credentials.
 
 This development API has no application authentication. Keep it bound to loopback and keep real inventory off public endpoints. CORS permits the configured frontend origin. Other local applications can still call the API. The browser contains only the HTTP API address. The Supabase secret or legacy service-role key bypasses RLS and belongs exclusively on the trusted server.
+
+## CSV vehicle imports
+
+Apply `supabase/migrations/20261203215601_safe_vehicle_import.sql` after the two inventory migrations. The API and demo share the parser and row validation. Install dependencies in both project directories before running the client locally.
+
+| Endpoint | Input | Result |
+| --- | --- | --- |
+| POST /vehicles/import/preview | Raw UTF-8 bytes, Content-Type text/csv | Stable import ID, version, rows, matches and counters |
+| POST /vehicles/import/review | Import ID, version, optional selectedRowIds and optional edit containing id and all six cells | Server-reviewed selection. Editing advances the version. |
+| POST /vehicles/import/confirm | Import ID, version, selectedRowIds, acknowledgedPossibleDuplicates and UUID idempotencyKey | Persisted per-row outcomes and totals |
+
+The default limits are 5 MiB and 1,000 data records. Configure them with positive integers in `CSV_MAX_BYTES` and `CSV_MAX_ROWS`. The header is record 1. Uploading identical bytes resumes the same import and its corrections. The server retains parsed source cells, row identities and confirmation outcomes. Replaying the same confirmation recovers its result after a timeout. Use a new key for a new selection or retry of skipped rows.
+
+Confirmation holds a write-conflicting table lock on inventory during its database transaction. Ordinary reads can continue. The service role executes the invoker-security functions. Successful row receipts retain the original vehicle UUID after deletion. A changed or reordered file has a different hash. Missing-plate matches in active stock require operator review.

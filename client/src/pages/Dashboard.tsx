@@ -6,6 +6,7 @@ import {
 } from "react";
 import {
   Archive,
+  Upload,
   CarFront,
   CircleCheck,
   Plus,
@@ -154,13 +155,19 @@ export function Dashboard() {
           icon={Archive}
           tone="neutral"
         />
-        <Link
-          to={"/vehicles/new" + (params.size ? "?" + params : "")}
-          className={"primary " + s.add}
-        >
-          <Plus />
-          Novo veículo
-        </Link>
+        <div className={s.stockActions}>
+          <Link className="button" to="/vehicles/import">
+            <Upload />
+            Importar CSV
+          </Link>
+          <Link
+            to={"/vehicles/new" + (params.size ? "?" + params : "")}
+            className={"primary " + s.add}
+          >
+            <Plus />
+            Novo veículo
+          </Link>
+        </div>
       </div>
       {error ? (
         <div role="alert" className="panel">

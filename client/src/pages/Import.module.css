@@ -1,0 +1,85 @@
+.stage {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.drop {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  border: 1px dashed var(--color-text-muted);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  cursor: pointer;
+}
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.page table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.page th,
+.page td {
+  vertical-align: top;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+.page small,
+.page form label,
+.page td label {
+  display: block;
+}
+.page input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+}
+.page small {
+  color: var(--color-text-secondary);
+}
+.page textarea {
+  display: block;
+  width: 100%;
+}
+.page dialog {
+  background: var(--color-card);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  max-width: 90vw;
+}
+.page dialog::backdrop {
+  background: var(--color-overlay);
+}
+.warning {
+  color: var(--color-warning);
+}
+@media (max-width: 767px) {
+  .page table,
+  .page tbody,
+  .page tr,
+  .page td {
+    display: block;
+  }
+  .page thead {
+    position: absolute;
+    clip-path: inset(100%);
+  }
+  .page tr {
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    margin: 12px 0;
+    padding: 10px;
+  }
+  .page td {
+    border: 0;
+    padding: 4px;
+  }
+}

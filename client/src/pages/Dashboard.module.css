@@ -196,3 +196,18 @@
     display: none;
   }
 }
+
+.stockActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+@media (max-width: 767px) {
+  .stockActions {
+    grid-column: 1/-1;
+  }
+  .stockActions a {
+    flex: 1;
+    margin: 0;
+  }
+}
