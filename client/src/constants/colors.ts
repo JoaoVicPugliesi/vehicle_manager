@@ -1,0 +1,18 @@
+export const VEHICLE_COLORS = [
+  { value: "Branco", hex: "#F5F5F5" },
+  { value: "Preto", hex: "#101010" },
+  { value: "Prata", hex: "#BFC5CE" },
+  { value: "Cinza", hex: "#737B86" },
+  { value: "Vermelho", hex: "#C62828" },
+  { value: "Azul", hex: "#2563EB" },
+  { value: "Verde", hex: "#23834E" },
+  { value: "Marrom", hex: "#795548" },
+  { value: "Bege", hex: "#D4BE9B" },
+  { value: "Amarelo", hex: "#EAB308" },
+  { value: "Laranja", hex: "#EA580C" },
+  { value: "Dourado", hex: "#C6A15B" },
+  { value: "Roxo", hex: "#7C3AED" },
+  { value: "Rosa", hex: "#EC4899" },
+  { value: "Vinho", hex: "#722F37" },
+  { value: "Outra", hex: "#939CA9" },
+] as const;
