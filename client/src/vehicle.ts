@@ -10,6 +10,7 @@ export interface CreateVehicleInput {
 }
 export type UpdateVehicleInput = Partial<CreateVehicleInput>;
 export interface Vehicle extends Required<CreateVehicleInput> {
+  cover?: string;
   id: string;
   arrival: string;
   departure: string | null;

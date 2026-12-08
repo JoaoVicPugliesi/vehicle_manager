@@ -9,6 +9,7 @@ import s from "./Record.module.css";
 
 import { ConfirmDialog, type Action } from "../components/ConfirmDialog";
 import { CreateVehicle } from "./CreateVehicle";
+import { VehiclePhotos } from "../components/VehiclePhotos";
 
 export function VehicleDetails() {
   const { id = "" } = useParams(),
@@ -116,6 +117,9 @@ export function VehicleDetails() {
               </dl>
             </section>
           </div>
+          {!editing && (
+            <VehiclePhotos key={v.id} id={v.id} title={[fullName(v), v.plate].filter(Boolean).join(" - ")} />
+          )}
           {!editing && (
             <div className={s.detailActions}>
               <button onClick={() => setEditing(true)}>

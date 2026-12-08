@@ -47,6 +47,7 @@ export function VehicleCard({
   const photoStatus = v.is_photographed ? "Fotografado" : "Foto pendente";
   const content = (
     <>
+      {v.cover && <img className={s.cover} src={v.cover} alt="" loading="lazy" />}
       <div className={s.row}>
         <span className={s.brand}>{v.brand}</span>
         <Paint color={v.color} />

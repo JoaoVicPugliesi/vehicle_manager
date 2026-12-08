@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { VehicleUseCases } from "./application/vehicles.ts";
 import { SupabaseVehicleRepository } from "./infrastructure/supabase.ts";
 import { vehicleServer } from "./http/server.ts";
+import { VehiclePhotos } from "./infrastructure/photos.ts";
 
 const {
   SUPABASE_URL,
@@ -52,6 +53,7 @@ vehicleServer(
   new VehicleUseCases(vehicles),
   CLIENT_ORIGIN,
   new VehicleImports(new SupabaseImports(db), vehicles),
+  new VehiclePhotos(db),
 ).listen(Number(PORT), HOST, () =>
   console.log(`Vehicle API listening on http://${HOST}:${PORT}`),
 );

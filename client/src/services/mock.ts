@@ -186,7 +186,31 @@ export class MockVehicleService implements VehicleService {
     return result;
   }
   async fetchAll() {
-    return this.read();
+    return Promise.all(this.read().map(async v => ({ ...v, cover: (await this.photos(v.id))[0] })));
+  }
+  async photos(id: string): Promise<string[]> {
+    return JSON.parse(localStorage.getItem(key + ".photos." + id) || "[]");
+  }
+  async reorderPhotos(id: string, photos: string[]) {
+    localStorage.setItem(key + ".photos." + id, JSON.stringify(photos));
+  }
+  async addPhoto(id: string, file: File) {
+    const url = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+    const images = await this.photos(id);
+    images.push(url);
+    localStorage.setItem(key + ".photos." + id, JSON.stringify(images));
+    return url;
+  }
+  async removePhoto(id: string, photo: string) {
+    const images = await this.photos(id);
+    const index = images.indexOf(photo);
+    if (index >= 0) images.splice(index, 1);
+    localStorage.setItem(key + ".photos." + id, JSON.stringify(images));
   }
   async get(id: string) {
     return this.find(this.read(), id);
@@ -280,5 +304,6 @@ export class MockVehicleService implements VehicleService {
     const rows = this.read();
     this.find(rows, id);
     this.save(rows.filter((v) => v.id !== id));
+    localStorage.removeItem(key + ".photos." + id);
   }
 }

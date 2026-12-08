@@ -82,6 +82,8 @@ before(async () => {
     "create role anon; create role authenticated; create role service_role bypassrls",
   );
   const dir = new URL("../supabase/migrations/", import.meta.url);
+  // PGlite does not provision Supabase Storage's object catalog.
+  await db.exec("create schema storage; create table storage.objects(bucket_id text, name text)");
   for (const name of (await readdir(dir)).sort())
     await db.exec(await readFile(new URL(name, dir), "utf8"));
   await db.exec("set role service_role");

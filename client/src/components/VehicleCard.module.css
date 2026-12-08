@@ -95,3 +95,10 @@
   border-radius: var(--radius-full);
   font-size: var(--font-size-xs);
 }
+.cover {
+  width: 100%;
+  height: 160px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  margin-bottom: 8px;
+}

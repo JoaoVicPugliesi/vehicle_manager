@@ -56,7 +56,7 @@ export class HttpVehicleService implements VehicleService {
   private async request(
     path: string,
     method = "GET",
-    input?: UpdateVehicleInput,
+    input?: UpdateVehicleInput | string[],
     readBody = true,
   ): Promise<unknown> {
     let response: Response;
@@ -133,7 +133,34 @@ export class HttpVehicleService implements VehicleService {
   async fetchAll() {
     const rows = await this.request("");
     if (!Array.isArray(rows)) throw invalidResponse();
-    return rows.map(vehicle);
+    return rows.map(value => {
+      const v = vehicle(value);
+      return v.cover ? { ...v, cover: this.photoPath(v.id) + "/" + encodeURIComponent(v.cover) } : v;
+    });
+  }
+  private photoPath(id: string) { return this.base + "/vehicles/" + encodeURIComponent(id) + "/photos"; }
+  async album(id: string, action: "GET" | "POST" | "DELETE") {
+    const result = await this.request("/" + encodeURIComponent(id) + "/album", action) as { url: string | null };
+    return result.url;
+  }
+  async photos(id: string): Promise<string[]> {
+    const names = await this.request("/" + encodeURIComponent(id) + "/photos");
+    if (!Array.isArray(names)) throw invalidResponse();
+    return names.map(name => this.photoPath(id) + "/" + encodeURIComponent(name));
+  }
+  async reorderPhotos(id: string, photos: string[]) {
+    const filenames = photos.map(url => url.slice(this.photoPath(id).length + 1));
+    await this.request("/" + encodeURIComponent(id) + "/photos", "PATCH", filenames, false);
+  }
+  async addPhoto(id: string, file: File) {
+    const path = this.photoPath(id);
+    const response = await fetch(path, { method: "POST", body: file, headers: { "Content-Type": file.type } });
+    if (!response.ok) throw new ServiceError(response.status, "Não foi possível enviar a foto.");
+    return path + "/" + encodeURIComponent(await response.json());
+  }
+  async removePhoto(id: string, photo: string) {
+    const name = photo.split("/").pop();
+    await this.request("/" + encodeURIComponent(id) + "/photos/" + name, "DELETE", undefined, false);
   }
   async get(id: string) {
     return vehicle(await this.request("/" + encodeURIComponent(id)));

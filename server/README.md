@@ -97,3 +97,9 @@ Apply `supabase/migrations/20261203215601_safe_vehicle_import.sql` after the two
 The default limits are 5 MiB and 1,000 data records. Configure them with positive integers in `CSV_MAX_BYTES` and `CSV_MAX_ROWS`. The header is record 1. Uploading identical bytes resumes the same import and its corrections. The server retains parsed source cells, row identities and confirmation outcomes. Replaying the same confirmation recovers its result after a timeout. Use a new key for a new selection or retry of skipped rows.
 
 Confirmation holds a write-conflicting table lock on inventory during its database transaction. Ordinary reads can continue. The service role executes the invoker-security functions. Successful row receipts retain the original vehicle UUID after deletion. A changed or reordered file has a different hash. Missing-plate matches in active stock require operator review.
+### Fotos dos veículos
+
+Em um novo projeto Supabase, aplique as migrações e crie um bucket privado chamado
+`vehicle-photos` no Storage. Configure o limite por arquivo em 8 MiB e permita
+`image/jpeg`, `image/png` e `image/webp`. A API usa a chave de servidor já
+configurada para enviar fotos e gerar links temporários de leitura.

@@ -4,6 +4,7 @@ import {
   type ServerResponse,
 } from "node:http";
 import { VehicleError } from "../domain/errors.ts";
+import { photoLimit, type VehiclePhotos } from "../infrastructure/photos.ts";
 import type { VehicleUseCases } from "../application/vehicles.ts";
 
 const statusByCode = {
@@ -52,6 +53,7 @@ export function vehicleServer(
   app: VehicleUseCases,
   origin: string,
   imports?: VehicleImports,
+  photos?: VehiclePhotos,
 ) {
   return createServer(async (req, res) => {
     res.setHeader("Vary", "Origin");
@@ -75,6 +77,44 @@ export function vehicleServer(
         return;
       }
       const url = new URL(req.url || "/", "http://localhost");
+      const album = /^\/vehicles\/([^/]+)\/album$/.exec(url.pathname);
+      if (photos && album && (req.method === "GET" || req.method === "POST" || req.method === "DELETE")) {
+        await app.get(album[1]);
+        return json(res, 200, { url: await photos.album(album[1], req.method) });
+      }
+      const photoRoute = /^\/vehicles\/([^/]+)\/photos(?:\/(\d+-[a-f0-9-]+\.(?:jpeg|png|webp)))?$/.exec(url.pathname);
+      if (photos && photoRoute) {
+        const [, id, name] = photoRoute;
+        await app.get(id);
+        if (req.method === "GET" && name) {
+          res.writeHead(302, { Location: await photos.url(id, name) }).end();
+          return;
+        }
+        if (req.method === "GET") return json(res, 200, await photos.list(id));
+        if (req.method === "PATCH" && !name) {
+          await photos.reorder(id, await body(req, 1024 * 1024));
+          res.writeHead(204).end();
+          return;
+        }
+        if (req.method === "DELETE" && name) {
+          await photos.remove(id, [name]);
+          res.writeHead(204).end();
+          return;
+        }
+        if (req.method === "POST" && !name) {
+          let size = 0;
+          const chunks: Buffer[] = [];
+          for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+            size += chunk.length;
+            if (size > photoLimit) {
+              req.resume();
+              return json(res, 413, { message: "O limite por foto é 8 MB." });
+            }
+            chunks.push(chunk);
+          }
+          return json(res, 201, await photos.upload(id, Buffer.concat(chunks), req.headers["content-type"]));
+        }
+      }
       if (
         imports &&
         req.method === "POST" &&
@@ -104,8 +144,12 @@ export function vehicleServer(
           return json(res, 200, await imports.confirm(input));
       }
       if (url.pathname === "/vehicles") {
-        if (req.method === "GET")
-          return json(res, 200, await app.fetchAll([...url.searchParams]));
+        if (req.method === "GET") {
+          const rows = await app.fetchAll([...url.searchParams]);
+          if (!photos) return json(res, 200, rows);
+          const covers = await photos.covers(rows.map(v => v.id));
+          return json(res, 200, rows.map(v => ({ ...v, cover: covers.get(v.id) })));
+        }
         if (req.method === "POST")
           return json(res, 201, await app.store(await body(req)));
       }
@@ -126,7 +170,13 @@ export function vehicleServer(
           )
             throw new VehicleError("INVALID_REQUEST");
           if (departure) await app.depart(id);
-          else await app.delete(id);
+          else {
+            if (photos) {
+              await app.get(id);
+              await photos.remove(id, await photos.list(id));
+            }
+            await app.delete(id);
+          }
           res.writeHead(204).end();
           return;
         }

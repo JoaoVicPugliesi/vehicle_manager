@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Álbum do veículo · Alencar Motors</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101619;color:#f4f6f5;font:1rem/1.5 system-ui,sans-serif}main{max-width:1024px;margin:auto;padding:clamp(16px,4vw,48px)}header{color:#a8d4c4;font-weight:650;letter-spacing:.12em}h1{margin:.5em 0;font-size:clamp(1.6rem,5vw,3rem);line-height:1.1}#strip{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:12px;background:#090d0f}img{width:100%;flex:0 0 100%;min-width:0;height:min(65vh,680px);object-fit:contain;scroll-snap-align:center}nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}button{background:#23302f;color:inherit;border:1px solid #52625e;border-radius:8px;padding:10px 16px;font:inherit;cursor:pointer}button:disabled{opacity:.4}[hidden]{display:none!important}
+</style>
+<main><header>ALENCAR MOTORS</header><h1 id="title">Álbum do veículo</h1>
+<p id="status" role="status">Carregando fotos…</p><div id="strip" aria-label="Fotos do veículo"></div>
+<nav hidden><button id="prev">Anterior</button><span id="count" aria-live="polite"></span><button id="next">Próxima</button></nav></main>
+<script type="module">
+const strip=document.querySelector("#strip"), status=document.querySelector("#status");
+const token=location.hash.slice(1);
+try {
+  if (!/^[a-f0-9-]{36}$/i.test(token)) throw Error("Abra o link do álbum enviado pela loja.");
+  const response=await fetch("https://lntwexedkbcrmayltrwo.supabase.co/functions/v1/vehicle-album?token="+encodeURIComponent(token),{cache:"no-store"});
+  if(!response.ok) throw Error(response.status===404?"Este álbum está indisponível. Solicite um novo link à loja.":"Não foi possível carregar o álbum. Tente novamente.");
+  const album=await response.json();
+  document.querySelector("#title").textContent=album.title;
+  document.title=album.title+" · Alencar Motors";
+  album.photos.forEach((url,index)=>{
+    const img=new Image();img.alt=album.title+" · Foto "+(index+1);img.src=url;strip.append(img);
+  });
+  status.hidden=true;
+  const nav=document.querySelector("nav"), prev=document.querySelector("#prev"), next=document.querySelector("#next");
+  nav.hidden=false;
+  const position=()=>Math.round(strip.scrollLeft/strip.clientWidth);
+  function update(){const i=position();document.querySelector("#count").textContent=(i+1)+" de "+album.photos.length;prev.disabled=i<=0;next.disabled=i>=album.photos.length-1;}
+  function move(delta){strip.scrollTo({left:(position()+delta)*strip.clientWidth,behavior:"smooth"});}
+  prev.onclick=()=>move(-1);next.onclick=()=>move(1);
+  strip.addEventListener("scroll",update);window.addEventListener("resize",update);update();
+} catch(error){status.textContent=error instanceof TypeError?"Não foi possível conectar. Tente novamente.":error.message;}
+</script></html>
