@@ -5,6 +5,8 @@ export interface CreateVehicleInput {
   color: string;
   description?: string;
   brand: string;
+  is_photographed?: boolean;
+  is_posted?: boolean;
 }
 export type UpdateVehicleInput = Partial<CreateVehicleInput>;
 export interface Vehicle extends Required<CreateVehicleInput> {
@@ -56,7 +58,7 @@ export const normalizePlate = (value: string) =>
 export const validPlate = (value: string) =>
   /^[A-Z]{3}\d[A-Z0-9]\d{2}$/.test(normalizePlate(value));
 export const isComplete = (vehicle: Vehicle) =>
-  vehicle.plate !== null && vehicle.year !== null;
+  vehicle.plate !== null && vehicle.year !== null && vehicle.is_photographed === true && vehicle.is_posted === true;
 export const inStock = (v: Vehicle) => v.departure === null;
 export const fullName = (v: Vehicle) =>
   (fold(v.name) + " ").startsWith(fold(v.brand) + " ")
@@ -86,6 +88,9 @@ export function duration(v: Vehicle, today = new Date()) {
 }
 export function visibleVehicles(rows: Vehicle[], params: URLSearchParams) {
   const query = fold(params.get("q") || "");
+  const plateQuery = normalizePlate(params.get("plate") || "");
+  const posted = params.getAll("is_posted");
+  const photographed = params.getAll("is_photographed");
   const order = params.get("order") === "old" ? 1 : -1;
   return rows
     .filter((v) => {
@@ -95,6 +100,9 @@ export function visibleVehicles(rows: Vehicle[], params: URLSearchParams) {
           !!normalizePlate(query));
       return (
         matchesText &&
+        (!posted.length || posted.includes(String(v.is_posted ?? false))) &&
+        (!photographed.length || photographed.includes(String(v.is_photographed ?? false))) &&
+        (!plateQuery || normalizePlate(v.plate ?? "").includes(plateQuery)) &&
         (!params.get("completeness") ||
           params.get("completeness") ===
             (isComplete(v) ? "complete" : "incomplete")) &&

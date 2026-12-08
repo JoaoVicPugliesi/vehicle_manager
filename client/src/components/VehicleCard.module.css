@@ -1,3 +1,9 @@
+.frame {
+  position: relative;
+}
+.withHandle .row {
+  padding-inline-end: 48px;
+}
 .card {
   display: block;
   background: var(--color-card);
@@ -72,6 +78,15 @@
 }
 .pending {
   color: var(--color-text-muted);
+}
+.photoPending {
+  color: var(--color-warning);
+}
+.posting {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-sm);
 }
 .incomplete {
   background: var(--color-warning-surface);

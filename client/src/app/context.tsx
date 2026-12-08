@@ -28,5 +28,6 @@ export function useLoad<T>(load: () => Promise<T>) {
   return {
     ...(result?.load === load ? result : {}),
     retry: () => setAttempt((n) => n + 1),
+    refresh: async () => setResult({ load, data: await load() }),
   };
 }

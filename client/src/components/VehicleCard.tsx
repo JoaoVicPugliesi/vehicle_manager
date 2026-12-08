@@ -1,4 +1,5 @@
-import { CalendarDays, ChevronRight, Clock3 } from "lucide-react";
+import { CalendarDays, Camera, CameraOff, ChevronRight, Clock3, Globe, GlobeLock } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { VEHICLE_COLORS } from "../constants/colors";
 import {
@@ -31,13 +32,21 @@ export function Duration({ vehicle }: { vehicle: Vehicle }) {
     </>
   );
 }
-export function VehicleCard({ vehicle: v }: { vehicle: Vehicle }) {
+export function VehicleCard({
+  vehicle: v,
+  overlay = false,
+  handle,
+}: {
+  vehicle: Vehicle;
+  overlay?: boolean;
+  handle?: ReactNode;
+}) {
   const { search } = useLocation();
-  return (
-    <Link
-      className={s.card}
-      to={"/vehicles/" + encodeURIComponent(v.id) + search}
-    >
+  const PhotoIcon = v.is_photographed ? Camera : CameraOff;
+  const PostingIcon = v.is_posted ? Globe : GlobeLock;
+  const photoStatus = v.is_photographed ? "Fotografado" : "Foto pendente";
+  const content = (
+    <>
       <div className={s.row}>
         <span className={s.brand}>{v.brand}</span>
         <Paint color={v.color} />
@@ -48,6 +57,13 @@ export function VehicleCard({ vehicle: v }: { vehicle: Vehicle }) {
           {v.plate ?? "Placa pendente"}
         </span>
         <span>{v.year ?? "Ano não informado"}</span>
+        <span className={v.is_photographed ? "success" : s.photoPending} title={photoStatus}>
+          <PhotoIcon role="img" aria-label={photoStatus} />
+        </span>
+        <span className={`${s.posting} ${v.is_posted ? "success" : s.photoPending}`}>
+          <PostingIcon aria-hidden="true" />
+          {v.is_posted ? "Publicado" : "Publicação pendente"}
+        </span>
         {!isComplete(v) && (
           <span className={s.incomplete}>Cadastro incompleto</span>
         )}
@@ -68,6 +84,22 @@ export function VehicleCard({ vehicle: v }: { vehicle: Vehicle }) {
         </div>
         <ChevronRight />
       </div>
-    </Link>
+    </>
+  );
+  return overlay ? (
+    <div className={s.card + " " + s.withHandle} aria-hidden="true">
+      {content}
+    </div>
+  ) : (
+    <div className={s.frame}>
+      <Link
+        className={s.card + (handle ? " " + s.withHandle : "")}
+        draggable={false}
+        to={"/vehicles/" + encodeURIComponent(v.id) + search}
+      >
+        {content}
+      </Link>
+      {handle}
+    </div>
   );
 }

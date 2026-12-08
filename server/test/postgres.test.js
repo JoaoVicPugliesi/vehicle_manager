@@ -28,6 +28,15 @@ before(async () => {
       "utf8",
     ),
   );
+  await db.exec(
+    await readFile(
+      new URL(
+        "../supabase/migrations/20261207143454_add_vehicle_photography_status.sql",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+  );
 });
 after(() => db.close());
 
@@ -50,13 +59,19 @@ test("RLS, role grants, constraints and plate re-entry", async () => {
   }
   await db.exec("set role service_role");
   const insert = `insert into public.vehicle_manager_inventory(id,arrival,brand,name,plate,year,color)
-    values(gen_random_uuid(),now(),'Citroën','C4','TST1234',2024,'Prata') returning id`;
+    values(gen_random_uuid(),now(),'Citroën','C4','TST1234',2024,'Prata') returning id, is_photographed`;
   const race = await Promise.allSettled([db.query(insert), db.query(insert)]);
   assert.equal(race.filter((r) => r.status === "fulfilled").length, 1);
   const failure = race.find((r) => r.status === "rejected").reason;
   assert.equal(failure.code, "23505");
   assert.equal(failure.constraint, "vehicles_active_plate_unique");
-  const id = race.find((r) => r.status === "fulfilled").value.rows[0].id;
+  const { id, is_photographed } = race.find((r) => r.status === "fulfilled").value.rows[0];
+  assert.equal(is_photographed, false);
+  await db.query("update public.vehicle_manager_inventory set is_photographed=true where id=$1", [id]);
+  const { rows: photoRows } = await db.query(
+    "select is_photographed from public.fetch_vehicle_manager_inventory() where id=$1", [id],
+  );
+  assert.deepEqual(photoRows, [{ is_photographed: true }]);
   const depart =
     "update public.vehicle_manager_inventory set departure=now() where id=$1 and departure is null returning departure";
   const attempts = await Promise.all([

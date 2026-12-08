@@ -44,7 +44,7 @@ export function totals(importId: string, results: Outcome[]) {
     results,
     imported: results.filter((r) => r.status === "imported").length,
     incomplete: results.filter(
-      (r) => r.status === "imported" && (!r.data.plate || !r.data.year),
+      (r) => r.status === "imported",
     ).length,
     skipped: results.filter((r) => r.status === "skipped").length,
     rejected: results.filter((r) => r.status === "rejected").length,
@@ -223,7 +223,7 @@ export function review(
       matches: string[] = [];
     let status = "valid";
     const { fields: f } = r;
-    if (f.plate == null || f.year == null) {
+    if (f.plate == null || f.year == null || !f.is_photographed || !f.is_posted) {
       status = "incomplete";
       issues.push(
         "Cadastro incompleto — informações poderão ser preenchidas posteriormente.",

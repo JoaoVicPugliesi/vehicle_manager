@@ -20,9 +20,11 @@ const input = {
   color: "Branco",
   description: "",
 };
-const first = { ...input, id: "a", arrival: "2024-02-28", departure: null };
+const first = { ...input, id: "a", arrival: "2024-02-28", departure: null, is_photographed: false, is_posted: false };
 const second = {
   ...first,
+  is_photographed: true,
+  is_posted: true,
   id: "b",
   arrival: "2024-02-29",
   departure: "2024-03-01",
@@ -143,8 +145,23 @@ it("distinguishes missing records, network failures and malformed responses", as
     await expect(http.get("a")).rejects.toMatchObject({ status });
 });
 
+it("combines posting and photography selections across stock states", () => {
+  const pendingPost = { ...first, is_photographed: true };
+  const rows = [first, second, pendingPost];
+  const params = new URLSearchParams("is_posted=false&is_photographed=true");
+  expect(visibleVehicles(rows, params)).toEqual([pendingPost]);
+  params.append("is_posted", "true");
+  expect(visibleVehicles(rows, params)).toEqual([second, pendingPost]);
+  params.delete("is_posted");
+  expect(visibleVehicles(rows, params)).toEqual([second, pendingPost]);
+  params.set("is_photographed", "false");
+  expect(visibleVehicles(rows, params)).toEqual([first]);
+});
+
 it("combines missing years and completeness without changing global counts", () => {
   const pending = {...first, plate:null, year:null};
+  const unposted = { ...second, is_posted: false };
+  expect(visibleVehicles([unposted], new URLSearchParams("completeness=incomplete"))).toEqual([unposted]);
   const rows = [pending,second];
   expect(visibleVehicles(rows,new URLSearchParams("year=unknown&completeness=incomplete&q=citroen"))).toEqual([pending]);
   expect(visibleVehicles(rows,new URLSearchParams("completeness=complete"))).toEqual([second]);
@@ -153,7 +170,7 @@ it("combines missing years and completeness without changing global counts", () 
 });
 
 it("quotes CSV fields and neutralizes spreadsheet formulas", async()=>{
-  const {csvField}=await import("../pages/VehicleImport");
+  const {csvField}=await import("../csv");
   expect(csvField('x,"y"')).toBe('"x,""y"""');
   for(const formula of ["=1+1"," +2","-3","@SUM","\t1","＝1"])
     expect(csvField(formula).startsWith(String.fromCharCode(34,39))).toBe(true);

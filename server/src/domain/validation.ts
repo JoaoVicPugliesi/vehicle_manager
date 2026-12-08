@@ -7,6 +7,8 @@ export interface Registration {
   color: string;
   description: string;
   brand: string;
+  is_photographed: boolean;
+  is_posted: boolean;
 }
 export const validYear = (value: unknown): value is number =>
   typeof value === "number" &&
@@ -26,7 +28,10 @@ export function changes(value: unknown): Partial<Registration> {
   const result: Partial<Registration> = {};
   for (const [key, raw] of Object.entries(value)) {
     const empty = raw == null || (typeof raw === "string" && !raw.trim());
-    if (key === "year") {
+    if (key === "is_photographed" || key === "is_posted") {
+      if (typeof raw !== "boolean") throw new VehicleError("INVALID_REQUEST");
+      result[key] = raw;
+    } else if (key === "year") {
       if (!empty && !validYear(raw)) throw new VehicleError("INVALID_REQUEST");
       result.year = empty ? null : (raw as number);
     } else if (key === "plate") {
@@ -68,6 +73,8 @@ export function registration(value: unknown): Registration {
     plate: null,
     year: null,
     description: "",
+    is_photographed: false,
+    is_posted: false,
     ...fields,
     name,
     brand,

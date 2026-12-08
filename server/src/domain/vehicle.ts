@@ -14,6 +14,8 @@ export class Vehicle implements VehicleProps {
   declare readonly color: string;
   declare readonly description: string;
   declare readonly brand: string;
+  declare readonly is_photographed: boolean;
+  declare readonly is_posted: boolean;
   declare readonly arrival: Date;
   declare readonly departure: Date | null;
 

@@ -1,5 +1,7 @@
 import {
   useCallback,
+  useContext,
+  useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
@@ -7,6 +9,7 @@ import {
 import {
   Archive,
   Upload,
+  Download,
   CarFront,
   CircleCheck,
   Plus,
@@ -15,8 +18,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { useLoad, useService } from "../app/context";
-import { VehicleCard } from "../components/VehicleCard";
+import { NoticeContext, useLoad, useService } from "../app/context";
+import { ConfirmDialog } from "../components/ConfirmDialog";
+import { StockBoard } from "../components/StockBoard";
+import { VehicleExport } from "../components/VehicleExport";
+import { ServiceError } from "../services/service";
 import {
   fold,
   inStock,
@@ -51,62 +57,60 @@ function SummaryCard({
     </div>
   );
 }
-const mobileLayout = window.matchMedia?.("(max-width: 767px)");
+const mobileQuery = "(max-width: 767px)";
 function subscribeLayout(onChange: () => void) {
+  const mobileLayout = window.matchMedia?.(mobileQuery);
   mobileLayout?.addEventListener("change", onChange);
   return () => mobileLayout?.removeEventListener("change", onChange);
 }
-function StockColumn({
-  active,
-  rows,
-  selected,
-}: {
-  active: boolean;
-  rows: Vehicle[];
-  selected: boolean;
-}) {
-  const mobile = useSyncExternalStore(
-    subscribeLayout,
-    () => mobileLayout?.matches ?? false,
-  );
-  return (
-    <section
-      id={active ? "stock" : "history"}
-      role={mobile ? "tabpanel" : undefined}
-      aria-labelledby={
-        mobile ? (active ? "stock-tab" : "history-tab") : undefined
-      }
-      aria-label={active ? "Em estoque" : "Fora do estoque"}
-      className={[
-        s.column,
-        active ? s.active : "",
-        selected ? s.selected : "",
-      ].join(" ")}
-    >
-      <h2>
-        <i />
-        {active ? "Em estoque" : "Fora do estoque"}
-        <small>{rows.length}</small>
-      </h2>
-      {rows.length ? (
-        rows.map((v) => <VehicleCard key={v.id} vehicle={v} />)
-      ) : (
-        <p className="empty">
-          {active
-            ? "Nenhum veículo em estoque."
-            : "Nenhum veículo fora do estoque."}
-        </p>
-      )}
-    </section>
-  );
-}
 export function Dashboard() {
   const service = useService();
-  const { data, error, retry } = useLoad(
+  const { data, error, retry, refresh } = useLoad(
     useCallback(() => service.fetchAll(), [service]),
   );
+  const notify = useContext(NoticeContext);
+  const title = useRef<HTMLHeadingElement>(null);
+  const [pending, setPending] = useState<Vehicle>();
+  const outcome = useRef<"departed" | ServiceError | undefined>(undefined);
+  const mobile = useSyncExternalStore(
+    subscribeLayout,
+    () => window.matchMedia?.(mobileQuery).matches ?? false,
+  );
+
+  function requestDeparture(vehicle: Vehicle) {
+    setPending(vehicle);
+  }
+
+  async function confirmDeparture() {
+    if (!pending) return;
+    if (!outcome.current) {
+      try {
+        await service.depart(pending.id);
+        outcome.current = "departed";
+      } catch (error) {
+        if (!(error instanceof ServiceError) || error.status !== 409) throw error;
+        outcome.current = error;
+      }
+    }
+    try {
+      await refresh();
+    } catch {
+      const message = outcome.current === "departed"
+        ? "A retirada foi registrada, mas não foi possível atualizar o estoque. Confirme novamente para tentar atualizar."
+        : outcome.current.message + " Não foi possível atualizar o estoque. Confirme novamente para tentar atualizar.";
+      throw new ServiceError(0, message);
+    }
+    notify(outcome.current === "departed"
+      ? "Veículo retirado do estoque."
+      : outcome.current.message);
+    outcome.current = undefined;
+    setPending(undefined);
+    requestAnimationFrame(() => title.current?.focus({ preventScroll: true }));
+  }
+
   const [params, setParams] = useSearchParams();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const history = params.get("tab") === "history";
   function change(key: string, value: string) {
     const next = new URLSearchParams(params);
@@ -115,10 +119,11 @@ export function Dashboard() {
     setParams(next, { replace: true });
   }
   const keys = ["brand", "year", "color"] as const;
-  const filtered = [...keys, "q", "completeness"].some((k) => !!params.get(k));
+  const filterKeys = [...keys, "q", "plate", "completeness", "is_posted", "is_photographed"];
+  const filtered = filterKeys.some((k) => !!params.get(k));
   function clear() {
     const next = new URLSearchParams(params);
-    [...keys, "q", "completeness"].forEach((k) => next.delete(k));
+    filterKeys.forEach((k) => next.delete(k));
     setParams(next, { replace: true });
   }
   const totals = data && summary(data);
@@ -135,7 +140,7 @@ export function Dashboard() {
   }
   return (
     <>
-      <h1>Gestão de estoque</h1>
+      <h1 ref={title} tabIndex={-1}>Gestão de estoque</h1>
       <div className={s.metrics}>
         <SummaryCard
           label="Total cadastrados"
@@ -156,6 +161,9 @@ export function Dashboard() {
           tone="neutral"
         />
         <div className={s.stockActions}>
+          <button disabled={!!error || !data?.length} onClick={() => setExportOpen(true)}>
+            <Download /> Exportar relatório
+          </button>
           <Link className="button" to="/vehicles/import">
             <Upload />
             Importar CSV
@@ -191,10 +199,20 @@ export function Dashboard() {
                 onChange={(e) => change("q", e.target.value)}
               />
             </label>
+            <label className={`${s.search} ${s.plateSearch}`}>
+              <Search />
+              <input
+                type="search"
+                aria-label="Buscar por placa"
+                placeholder="Buscar por placa..."
+                value={params.get("plate") || ""}
+                onChange={(e) => change("plate", e.target.value)}
+              />
+            </label>
             <button
               className={s.toggle}
               aria-expanded={filtersOpen}
-              aria-controls="filters"
+              aria-controls="filters status-filters"
               onClick={() => setFiltersOpen(!filtersOpen)}
             >
               <SlidersHorizontal />
@@ -259,6 +277,31 @@ export function Dashboard() {
               <option value="">Entrada mais recente</option>
               <option value="old">Entrada mais antiga</option>
             </select>
+            <div id="status-filters" className={`${s.statusFilters} ${filtersOpen ? s.open : ""}`}>
+              {[
+                ["is_posted", "Publicação", "Publicado", "Publicação pendente"],
+                ["is_photographed", "Fotografia", "Fotografado", "Foto pendente"],
+              ].map(([key, legend, yes, no]) => (
+                <fieldset key={key}>
+                  <legend>{legend}</legend>
+                  {[["true", yes], ["false", no]].map(([value, label]) => (
+                    <label key={value}>
+                      <input
+                        type="checkbox"
+                        checked={params.getAll(key).includes(value)}
+                        onChange={(event) => {
+                          const next = new URLSearchParams(params);
+                          if (event.target.checked) next.append(key, value);
+                          else next.delete(key, value);
+                          setParams(next, { replace: true });
+                        }}
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
           </div>
           {filtered && (
             <button className="textButton" onClick={clear}>
@@ -297,13 +340,30 @@ export function Dashboard() {
                   </button>
                 ))}
               </div>
-              <div className={s.board}>
-                <StockColumn active rows={stock} selected={!history} />
-                <StockColumn active={false} rows={past} selected={history} />
-              </div>
+              <StockBoard
+                stock={stock}
+                past={past}
+                history={history}
+                mobile={mobile}
+                requestDeparture={requestDeparture}
+              />
             </>
           )}
         </>
+      )}
+      {exportOpen && data && <VehicleExport vehicles={data} initialFilters={params}
+        initialStock={mobile ? (history ? "past" : "stock") : ""} close={() => setExportOpen(false)} />}
+      {pending && (
+        <ConfirmDialog
+          action="depart"
+          vehicle={pending}
+          close={() => {
+            if (outcome.current) retry();
+            outcome.current = undefined;
+            setPending(undefined);
+          }}
+          confirm={confirmDeparture}
+        />
       )}
     </>
   );

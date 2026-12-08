@@ -105,9 +105,9 @@ export class SupabaseVehicleRepository implements VehicleRepository {
         .limit(500);
       if (filters.year === null) query = query.is("year", null);
       if (filters.completeness === "complete")
-        query = query.not("plate", "is", null).not("year", "is", null);
+        query = query.not("plate", "is", null).not("year", "is", null).eq("is_photographed", true).eq("is_posted", true);
       if (filters.completeness === "incomplete")
-        query = query.or("plate.is.null,year.is.null");
+        query = query.or("plate.is.null,year.is.null,is_photographed.eq.false,is_posted.eq.false");
       const result = await query;
       check(result);
       const page: Row[] = result.data;

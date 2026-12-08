@@ -101,11 +101,15 @@ export function CreateVehicle({ vehicle, onSaved, onCancel }: FormProps) {
       }
     : initial;
   const [fields, setFields] = useState(starting);
+  const [photographed, setPhotographed] = useState(vehicle?.is_photographed ?? false);
+  const [posted, setPosted] = useState(vehicle?.is_posted ?? false);
   const dirty =
     !!vehicle &&
-    Object.keys(initial).some(
-      (k) => fields[k as keyof Fields] !== starting[k as keyof Fields],
-    );
+    (posted !== (vehicle.is_posted ?? false) ||
+      photographed !== (vehicle.is_photographed ?? false) ||
+      Object.keys(initial).some(
+        (k) => fields[k as keyof Fields] !== starting[k as keyof Fields],
+      ));
   const blocker = useBlocker(dirty);
   useEffect(() => {
     if (blocker.state === "blocked") {
@@ -179,12 +183,16 @@ export function CreateVehicle({ vehicle, onSaved, onCancel }: FormProps) {
             ([k, v]) => v !== vehicle[k as keyof typeof input],
           ),
         );
+        if (photographed !== (vehicle.is_photographed ?? false)) {
+          patch.is_photographed = photographed;
+        }
+        if (posted !== (vehicle.is_posted ?? false)) patch.is_posted = posted;
         const updated = await service.update(vehicle.id, patch);
         onSaved?.(updated);
         notify("Informações atualizadas com sucesso.");
         return;
       }
-      await service.store(input);
+      await service.store({ ...input, is_photographed: photographed, is_posted: posted });
       notify("Veículo cadastrado com sucesso.");
       navigate(back);
     } catch (error) {
@@ -278,6 +286,18 @@ export function CreateVehicle({ vehicle, onSaved, onCancel }: FormProps) {
             ))}
           </select>
         </Field>
+        <label className={s.photographed}>
+          <input
+            type="checkbox"
+            checked={photographed}
+            onChange={(e) => setPhotographed(e.target.checked)}
+          />
+          Veículo fotografado
+        </label>
+        <label className={s.photographed}>
+          <input type="checkbox" checked={posted} onChange={(e) => setPosted(e.target.checked)} />
+          Veículo publicado
+        </label>
         <div className={s.wide + " " + s.field}>
           <label htmlFor="description">Descrição</label>
           <textarea

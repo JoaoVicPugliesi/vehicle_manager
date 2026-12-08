@@ -50,7 +50,7 @@ test("classifies every valid, incomplete, invalid and duplicate row", () => {
   assert.deepEqual(
     rows.map((r) => r.status),
     [
-      "valid",
+      "incomplete",
       "incomplete",
       "incomplete",
       "incomplete",
@@ -246,7 +246,7 @@ test("mixed CSV previews incomplete, invalid and conflicting rows over HTTP", as
   const res = await fetch(base+"preview",{method:"POST",headers:{"content-type":"text/csv"},body});
   assert.equal(res.status,200);
   const {rows} = await res.json();
-  assert.deepEqual(rows.map(r=>r.status),["valid","incomplete","incomplete","incomplete","duplicate_plate_file","duplicate_plate_file","duplicate_plate_database","invalid"]);
+  assert.deepEqual(rows.map(r=>r.status),["incomplete","incomplete","incomplete","incomplete","duplicate_plate_file","duplicate_plate_file","duplicate_plate_database","invalid"]);
   assert.match(rows[7].issues.join(" "),/Ano/);
 });
 

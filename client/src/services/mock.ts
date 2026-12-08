@@ -53,7 +53,8 @@ export class MockVehicleService implements VehicleService {
     const value = localStorage.getItem(key);
     if (value !== null) {
       const saved = JSON.parse(value);
-      return Array.isArray(saved) ? saved : saved.rows;
+      const rows: Vehicle[] = Array.isArray(saved) ? saved : saved.rows;
+      return rows.map((row) => ({ ...row, is_photographed: row.is_photographed ?? false, is_posted: row.is_posted ?? false }));
     }
     const rows = samples.map(
       ([brand, name, plate, year, color, arrival, departure], index) => ({
@@ -66,6 +67,8 @@ export class MockVehicleService implements VehicleService {
         arrival,
         departure,
         description: "",
+        is_photographed: false,
+        is_posted: false,
       }),
     );
     this.save(rows);
@@ -230,6 +233,8 @@ export class MockVehicleService implements VehicleService {
       plate,
       year,
       description: input.description?.trim() ?? "",
+      is_photographed: input.is_photographed ?? false,
+      is_posted: input.is_posted ?? false,
     };
   }
   private checkPlate(rows: Vehicle[], vehicle: Vehicle) {
@@ -251,7 +256,7 @@ export class MockVehicleService implements VehicleService {
     if (
       Object.keys(input).some(
         (k) =>
-          !["name", "brand", "color", "plate", "year", "description"].includes(
+          !["name", "brand", "color", "plate", "year", "description", "is_photographed", "is_posted"].includes(
             k,
           ),
       )

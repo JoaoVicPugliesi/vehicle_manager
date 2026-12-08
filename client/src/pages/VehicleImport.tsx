@@ -1,3 +1,4 @@
+import { csvField, download } from "../csv";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Upload } from "lucide-react";
@@ -30,22 +31,6 @@ const states: Record<string, string> = {
 };
 const template =
   "name,brand,color,plate,year,description\r\nModelo fictício A,Marca fictícia,Prata,,,Exemplo fictício\r\nModelo fictício B,Marca fictícia,Azul,,2024,\r\n";
-export function csvField(value: string) {
-  const safe = /^\s*[=+@\-]|^[\t\r\n]/.test(value.normalize("NFKC"))
-    ? "'" + value
-    : value;
-  return '"' + safe.replaceAll('"', '""') + '"';
-}
-function download(name: string, csv: string) {
-  const url = URL.createObjectURL(
-    new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8" }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 export function VehicleImport() {
   const service = useService();
   const [file, setFile] = useState<File>(),
